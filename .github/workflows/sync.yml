@@ -1,0 +1,37 @@
+name: Data sync
+
+on:
+  schedule:
+    # Every 6 hours from 08:00 Singapore time (UTC+8): 08/14/20/02 SGT.
+    - cron: '7 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and filter candidates
+        run: python3 fetch.py
+      - name: Save state
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "sync-bot@users.noreply.github.com"
+          git add state/
+          if git diff --cached --quiet; then
+            echo "state unchanged"
+          else
+            git commit -m "Update sync state"
+            git push
+          fi
