@@ -40,8 +40,8 @@ RES_WORDS = ("telecom","broadband","cable","fiber","fibre","ftth","dsl","korea t
 def check_ip_api(ips):
     fields = "status,countryCode,city,isp,org,as,proxy,hosting,mobile,query"
     out = {}
-    for start in range(0, len(ips), 50):
-        chunk = ips[start:start+50]
+    for start in range(0, len(ips), 60):
+        chunk = ips[start:start+60]
         payload = json.dumps([{"query": ip, "fields": fields} for ip in chunk]).encode()
         try:
             req = urllib.request.Request("http://ip-api.com/batch", data=payload,
@@ -111,9 +111,11 @@ def main():
             continue
         r["_proto"] = proto_of(r)
         keep.append(r)
-    # 先按会话数粗排取前80做IP分类(带verdict/ipapi/purity, 供验证层算纯净度分层)
-    keep.sort(key=lambda r: (num(r, "NumVpnSessions"), num(r, "Ping") or 10**9))
-    pool = keep[:80]
+    # 粗排也 UDP 优先(UDP＞会话数＞Ping), 否则会话少的TCP会把UDP挤出分类池;
+    # 取前120做IP分类(ip-api 两批, 带verdict/ipapi/purity供验证层算纯净度分层)
+    keep.sort(key=lambda r: (0 if r["_proto"].startswith("udp") else 1,
+                             num(r, "NumVpnSessions"), num(r, "Ping") or 10**9))
+    pool = keep[:120]
     api_map = check_ip_api([r["IP"] for r in pool])
     graded = []
     for r in pool:
