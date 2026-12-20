@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: panel-probe
+    runtime: python
+    plan: free
+    rootDir: render-probe
+    buildCommand: "true"
+    startCommand: python3 server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PROBE_TOKEN
+        sync: false
+      - key: PROBE_LIMIT
+        value: "20"
