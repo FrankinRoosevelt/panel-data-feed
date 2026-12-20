@@ -28,6 +28,14 @@ def proto_of(row):
     m = re.search(r"(?m)^\s*proto\s+(\S+)", cfg)
     return m.group(1).lower() if m else "udp"
 
+def port_of(row):
+    try:
+        cfg = base64.b64decode(row["OpenVPN_ConfigData_Base64"]).decode("utf-8", "replace")
+    except Exception:
+        return 0
+    m = re.search(r"(?m)^\s*remote\s+\S+\s+(\d+)", cfg)
+    return int(m.group(1)) if m else 0
+
 def num(row, key):
     try:
         return float(row.get(key) or 0)
@@ -110,12 +118,22 @@ def main():
         if any(w in op for w in HOSTING_WORDS):
             continue
         r["_proto"] = proto_of(r)
+        r["_port"] = port_of(r)
         keep.append(r)
     # 粗排也 UDP 优先(UDP＞会话数＞Ping), 否则会话少的TCP会把UDP挤出分类池;
     # 取前120做IP分类(ip-api 两批, 带verdict/ipapi/purity供验证层算纯净度分层)
     keep.sort(key=lambda r: (0 if r["_proto"].startswith("udp") else 1,
                              num(r, "NumVpnSessions"), num(r, "Ping") or 10**9))
-    pool = keep[:120]
+    # 去重: IP+端口+proto 相同只留排最前的一台; 同IP不同端口/proto算不同节点
+    seen, deduped = set(), []
+    for r in keep:
+        key = (r["IP"], r["_port"], r["_proto"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(r)
+    print(f"deduped {len(keep)} -> {len(deduped)}")
+    pool = deduped[:120]
     api_map = check_ip_api([r["IP"] for r in pool])
     graded = []
     for r in pool:
@@ -134,6 +152,7 @@ def main():
     picked = graded[:CAP]
     for r in picked:
         r["proto"] = r.pop("_proto")
+        r["port"] = r.pop("_port")
     if len(picked) < 5:  # fail closed: keep previous candidates
         print(f"only {len(picked)} qualified, keeping previous file")
         return
