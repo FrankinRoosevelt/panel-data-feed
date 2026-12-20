@@ -1,0 +1,24 @@
+name: Probe trigger
+
+on:
+  schedule:
+    # Every 6 hours, 10 min after the fetch pass (Singapore 08:17/14:17/20:17/02:17).
+    - cron: '17 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger external probe
+        env:
+          PROBE_URL: ${{ secrets.PROBE_URL }}
+          PROBE_TOKEN: ${{ secrets.PROBE_TOKEN }}
+        run: |
+          curl -s --max-time 120 -X POST -H "X-Probe-Token: $PROBE_TOKEN" \
+            "$PROBE_URL/run" | head -c 2000
+          echo
