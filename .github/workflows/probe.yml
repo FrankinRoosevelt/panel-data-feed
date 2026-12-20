@@ -2,8 +2,9 @@ name: Probe trigger
 
 on:
   schedule:
-    # Every 6 hours, 10 min after the fetch pass (Singapore 08:17/14:17/20:17/02:17).
-    - cron: '17 0,6,12,18 * * *'
+    # Every 30 minutes: small-batch rotation trigger only (no probing here).
+    # Per-node retest interval is enforced by the probe service itself.
+    - cron: '14,44 * * * *'
   workflow_dispatch:
 
 permissions:
